@@ -1,0 +1,7 @@
+{
+  "name": "emups1game",
+  "version": "0.1.0",
+  "dependencies": [
+    "sdl2"
+  ]
+}
