@@ -32,6 +32,8 @@ struct Settings {
     std::string language = "auto";
     bool dark_theme = true;
 
+    int log_level = 1;  // 0=Trace 1=Debug 2=Info 3=Warn 4=Error
+
     bool load();
     void save() const;
 };

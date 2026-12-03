@@ -10,6 +10,7 @@
 #include "emulator.hpp"
 #include "gpu.hpp"
 #include "i18n.hpp"
+#include "log.hpp"
 #include "icon.hpp"
 #include "loader.hpp"
 #include "settings.hpp"
@@ -269,8 +270,12 @@ void draw_main_content(AppState& state) {
 }
 
 int run() {
+    Log::open("emups1.log");
+    LOG_INFO("APP", "EmuPS1game starting");
     AppState state;
     state.settings.load();
+    Log::set_level(static_cast<LogLevel>(state.settings.log_level));
+    LOG_INFO("APP", "settings loaded (log_level=%d)", state.settings.log_level);
     set_language(state.settings.language);
     if (!state.settings.bios_path.empty()) {
         state.emu.load_bios(state.settings.bios_path);
@@ -342,9 +347,13 @@ int run() {
                     const std::string path = open_file_dialog(
                         tr("dialog_open_game"), "PS1 images\0*.bin;*.cue;*.iso;*.chd\0All files\0*.*\0");
                     if (!path.empty()) {
+                        LOG_INFO("APP", "game image selected: %s", path.c_str());
                         const GameInfo info = detect_game(path);
                         if (info.valid) {
                             state.game = info;
+                            state.emu.load_disc(path);
+                        } else {
+                            LOG_WARN("APP", "image not recognized: %s", path.c_str());
                         }
                     }
                 }
@@ -413,6 +422,8 @@ int run() {
     }
 
     state.settings.save();
+    LOG_INFO("APP", "shutting down");
+    Log::close();
     ImGui_ImplSDLRenderer2_Shutdown();
     ImGui_ImplSDL2_Shutdown();
     ImGui::DestroyContext();

@@ -83,6 +83,7 @@ bool Settings::load() {
     get_str("bios_path", bios_path);
     get_str("language", language);
     get_bool("dark_theme", dark_theme);
+    get_int("log_level", log_level);
     return true;
 }
 
@@ -128,6 +129,7 @@ void Settings::save() const {
     w_bool("limit_fps", limit_fps);
     w_str("bios_path", bios_path);
     w_str("language", language);
+    w_int("log_level", log_level);
     w_bool("dark_theme", dark_theme);
 }
 

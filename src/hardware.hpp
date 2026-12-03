@@ -2,16 +2,20 @@
 
 #include <cstdint>
 
+#include "log.hpp"
+
 namespace emups1 {
 
 class GPU;
 class Memory;
+class CDROM;
 
 // Interrupt controller, DMA controller and root counters (timers).
 class Hardware {
 public:
     GPU* gpu = nullptr;
     Memory* mem = nullptr;
+    CDROM* cdrom = nullptr;
 
     uint32_t i_stat = 0;
     uint32_t i_mask = 0;
@@ -31,7 +35,12 @@ public:
         uint32_t ctrl = 0;
     } timers[3];
 
-    void raise_irq(uint32_t bit) { i_stat |= bit; }
+    void raise_irq(uint32_t bit) {
+        if ((i_stat & bit) == 0) {
+            LOG_TRACE("IRQ", "raise %02X", bit);
+        }
+        i_stat |= bit;
+    }
     void ack_irq(uint32_t bits) { i_stat &= ~bits; }
 
     uint32_t io_read32(uint32_t addr);

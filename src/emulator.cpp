@@ -1,5 +1,7 @@
 #include "emulator.hpp"
 
+#include "log.hpp"
+
 namespace emups1 {
 
 namespace {
@@ -13,23 +15,40 @@ Emulator::Emulator() {
     mem.hardware = &hw;
     hw.mem = &mem;
     hw.gpu = &gpu;
+    hw.cdrom = &cdrom;
+    cdrom.hw = &hw;
+    cdrom.disc = &disc;
     cpu.i_stat_ptr = &hw.i_stat;
     cpu.i_mask_ptr = &hw.i_mask;
 }
 
 bool Emulator::load_bios(const std::string& path) {
     if (!mem.load_bios_file(path)) {
+        LOG_ERROR("EMU", "failed to load BIOS from %s", path.c_str());
         return false;
     }
     bios_path_used = path;
     bios_loaded_ = true;
+    LOG_INFO("EMU", "BIOS loaded from %s", path.c_str());
     reset();
+    return true;
+}
+
+bool Emulator::load_disc(const std::string& path) {
+    if (!disc.open(path)) {
+        LOG_ERROR("EMU", "failed to open disc image %s", path.c_str());
+        return false;
+    }
+    disc_loaded_ = true;
+    cdrom.reset();
+    LOG_INFO("EMU", "disc loaded: %s", path.c_str());
     return true;
 }
 
 void Emulator::reset() {
     cpu.reset();
     gpu.reset();
+    cdrom.reset();
     hw.i_stat = 0;
     hw.i_mask = 0;
     hw.dpcr = 0x07654321u;
@@ -45,11 +64,15 @@ void Emulator::reset() {
 
 void Emulator::run(uint64_t instructions) {
     if (!bios_loaded_) {
+        LOG_WARN("EMU", "run requested without BIOS");
         return;
     }
     running = true;
     cpu.run(instructions);
     running = !cpu.halted;
+    if (cpu.halted) {
+        LOG_WARN("EMU", "CPU halted (unhandled state)");
+    }
 }
 
 void Emulator::frame() {

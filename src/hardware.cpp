@@ -1,6 +1,8 @@
 #include "hardware.hpp"
 
+#include "cdrom.hpp"
 #include "gpu.hpp"
+#include "log.hpp"
 #include "memory.hpp"
 
 #include <algorithm>
@@ -10,14 +12,22 @@ namespace {
 
 constexpr uint32_t kIrqVblank = 1u << 0;
 constexpr uint32_t kIrqGpu = 1u << 1;
+constexpr uint32_t kIrqCdrom = 1u << 2;
 constexpr uint32_t kIrqDma = 1u << 3;
 constexpr uint32_t kIrqTimer0 = 1u << 4;
 constexpr uint32_t kIrqTimer1 = 1u << 5;
 constexpr uint32_t kIrqTimer2 = 1u << 6;
 
+bool is_cdrom_reg(uint32_t addr) {
+    return addr >= 0x1F801800u && addr <= 0x1F801803u;
+}
+
 }  // namespace
 
 uint32_t Hardware::io_read32(uint32_t addr) {
+    if (is_cdrom_reg(addr) && cdrom != nullptr) {
+        return cdrom->read_reg(static_cast<uint8_t>(addr & 3u));
+    }
     switch (addr) {
         case 0x1F801070u: return i_stat;
         case 0x1F801074u: return i_mask;
@@ -51,14 +61,24 @@ uint32_t Hardware::io_read32(uint32_t addr) {
 }
 
 uint16_t Hardware::io_read16(uint32_t addr) {
+    if (is_cdrom_reg(addr) && cdrom != nullptr) {
+        return cdrom->read_reg(static_cast<uint8_t>(addr & 3u));
+    }
     return static_cast<uint16_t>(io_read32(addr & ~3u));
 }
 
 uint8_t Hardware::io_read8(uint32_t addr) {
+    if (is_cdrom_reg(addr) && cdrom != nullptr) {
+        return cdrom->read_reg(static_cast<uint8_t>(addr & 3u));
+    }
     return static_cast<uint8_t>(io_read32(addr & ~3u));
 }
 
 void Hardware::io_write32(uint32_t addr, uint32_t value) {
+    if (is_cdrom_reg(addr) && cdrom != nullptr) {
+        cdrom->write_reg(static_cast<uint8_t>(addr & 3u), static_cast<uint8_t>(value));
+        return;
+    }
     switch (addr) {
         case 0x1F801070u: i_stat &= value; return;
         case 0x1F801074u: i_mask = value & 0x7FFu; return;
@@ -95,10 +115,18 @@ void Hardware::io_write32(uint32_t addr, uint32_t value) {
 }
 
 void Hardware::io_write16(uint32_t addr, uint16_t value) {
+    if (is_cdrom_reg(addr) && cdrom != nullptr) {
+        cdrom->write_reg(static_cast<uint8_t>(addr & 3u), static_cast<uint8_t>(value));
+        return;
+    }
     io_write32(addr & ~3u, value);
 }
 
 void Hardware::io_write8(uint32_t addr, uint8_t value) {
+    if (is_cdrom_reg(addr) && cdrom != nullptr) {
+        cdrom->write_reg(static_cast<uint8_t>(addr & 3u), value);
+        return;
+    }
     io_write32(addr & ~3u, value);
 }
 
@@ -106,6 +134,7 @@ void Hardware::run_channel(int ch) {
     Channel& c = channels[ch];
     const uint32_t sync = (c.chcr >> 9) & 3u;
     const bool from_ram = (c.chcr & 1u) != 0;
+    LOG_DEBUG("DMA", "ch%d run: madr=%06X bcr=%08X chcr=%08X", ch, c.madr, c.bcr, c.chcr);
 
     if (ch == 2) {
         if (sync == 2) {
@@ -140,6 +169,15 @@ void Hardware::run_channel(int ch) {
                 addr = (addr + 4) & 0x1FFFFCu;
             }
         }
+    } else if (ch == 3) {
+        const uint32_t words = c.bcr & 0xFFFFu;
+        uint32_t addr = c.madr & 0x1FFFFCu;
+        for (uint32_t i = 0; i < words; ++i) {
+            if (!from_ram && cdrom != nullptr) {
+                mem->write32(addr, cdrom->dma_read_word32());
+            }
+            addr = (addr + 4) & 0x1FFFFCu;
+        }
     } else if (ch == 6) {
         const uint32_t count = c.bcr & 0xFFFFu;
         uint32_t addr = c.madr & 0x1FFFFCu;
@@ -163,6 +201,7 @@ void Hardware::run_channel(int ch) {
 
     c.chcr &= ~(1u << 24);
     dicr |= 1u << (8 + ch);
+    LOG_TRACE("DMA", "ch%d done", ch);
     if ((dicr & (1u << (24 + ch))) && (dicr & (1u << 23))) {
         raise_irq(kIrqDma);
     }
@@ -178,6 +217,9 @@ void Hardware::process_dma() {
 }
 
 void Hardware::tick(uint32_t cycles) {
+    if (cdrom != nullptr) {
+        cdrom->tick(cycles);
+    }
     static const uint32_t kIrqBits[3] = {kIrqTimer0, kIrqTimer1, kIrqTimer2};
     const uint32_t inc[3] = {cycles / 6 + 1, cycles / 2213 + 1, cycles};
     for (int t = 0; t < 3; ++t) {
