@@ -7,6 +7,7 @@
 #include "backends/imgui_impl_sdlrenderer2.h"
 #include "imgui.h"
 
+#include "emulator.hpp"
 #include "i18n.hpp"
 #include "icon.hpp"
 #include "loader.hpp"
@@ -32,6 +33,7 @@ const int kSpeedValues[] = {0, 1, 2, 3, 4};
 struct AppState {
     Settings settings;
     GameInfo game;
+    Emulator emu;
     bool show_settings = false;
     bool show_about = false;
 };
@@ -100,6 +102,7 @@ void draw_settings_window(AppState& state) {
                     open_file_dialog(tr("dialog_bios"), "BIOS (*.bin)\0*.bin\0All files\0*.*\0");
                 if (!path.empty()) {
                     s.bios_path = path;
+                    state.emu.load_bios(path);
                 }
             }
             if (s.bios_path.empty()) {
@@ -114,17 +117,27 @@ void draw_settings_window(AppState& state) {
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem(tr("tab_ui"))) {
-            const char* langs[] = {tr("ui_lang_auto"), "English", "Русский"};
-            const char* values[] = {"auto", "en", "ru"};
+            const auto& langs = available_languages();
             int lang_index = 0;
-            for (int i = 0; i < 3; ++i) {
-                if (s.language == values[i]) {
-                    lang_index = i;
+            for (size_t i = 0; i < langs.size(); ++i) {
+                if (s.language == langs[i].first) {
+                    lang_index = static_cast<int>(i);
                 }
             }
-            if (ImGui::Combo(tr("ui_language"), &lang_index, langs, 3)) {
-                s.language = values[lang_index];
-                set_language(s.language);
+            if (ImGui::BeginCombo(tr("ui_language"),
+                                  lang_index == 0 ? tr("ui_lang_auto") : langs[lang_index].second)) {
+                for (size_t i = 0; i < langs.size(); ++i) {
+                    const char* label = i == 0 ? tr("ui_lang_auto") : langs[i].second;
+                    const bool selected = static_cast<int>(i) == lang_index;
+                    if (ImGui::Selectable(label, selected) && !selected) {
+                        s.language = langs[i].first;
+                        set_language(s.language);
+                    }
+                    if (selected) {
+                        ImGui::SetItemDefaultFocus();
+                    }
+                }
+                ImGui::EndCombo();
             }
             ImGui::Checkbox(tr("ui_theme"), &s.dark_theme);
             ImGui::EndTabItem();
@@ -139,6 +152,26 @@ void draw_settings_window(AppState& state) {
     ImGui::End();
 }
 
+void draw_emulation_menu(AppState& state) {
+    if (!ImGui::BeginMenu(tr("menu_emulation"))) {
+        return;
+    }
+    const bool has_bios = state.emu.bios_loaded();
+    if (ImGui::MenuItem(tr("emu_start"), nullptr, false, has_bios && !state.emu.running)) {
+        state.emu.running = true;
+    }
+    if (ImGui::MenuItem(tr("emu_pause"), nullptr, false, state.emu.running)) {
+        state.emu.running = false;
+    }
+    if (ImGui::MenuItem(tr("emu_reset"), nullptr, false, has_bios)) {
+        state.emu.reset();
+    }
+    if (ImGui::MenuItem(tr("emu_step"), nullptr, false, has_bios && !state.emu.running)) {
+        state.emu.cpu.step();
+    }
+    ImGui::EndMenu();
+}
+
 void draw_main_content(AppState& state) {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
@@ -148,11 +181,31 @@ void draw_main_content(AppState& state) {
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoSavedSettings);
 
+    if (state.emu.bios_loaded()) {
+        ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "%s",
+                           tr("status_bios_ok"));
+        ImGui::SameLine();
+        ImGui::TextDisabled("(%s)", state.emu.bios_path_used.c_str());
+    } else {
+        ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "%s",
+                           tr("status_bios_missing"));
+        ImGui::SameLine();
+        ImGui::TextDisabled("- %s", tr("status_no_bios"));
+    }
+
     if (state.game.valid) {
         ImGui::Text("%s: %s", tr("status_loaded"), state.game.name.c_str());
-        ImGui::TextDisabled("%s: %s", "Format", state.game.format.c_str());
+        ImGui::TextDisabled("Format: %s", state.game.format.c_str());
     } else {
         ImGui::TextDisabled("%s", tr("status_no_game"));
+    }
+
+    ImGui::Separator();
+    if (state.emu.bios_loaded()) {
+        ImGui::Text("%s", state.emu.running ? tr("status_running") : tr("status_paused"));
+        ImGui::Text("%s: 0x%08X", tr("status_pc"), state.emu.cpu.pc);
+        ImGui::Text("%s: %llu", tr("status_instr"),
+                    static_cast<unsigned long long>(state.emu.cpu.instr_count));
     }
     ImGui::Separator();
     ImGui::TextColored(ImVec4(0.5f, 0.7f, 1.0f, 1.0f), "%s", tr("status_core_wip"));
@@ -164,6 +217,9 @@ int run() {
     AppState state;
     state.settings.load();
     set_language(state.settings.language);
+    if (!state.settings.bios_path.empty()) {
+        state.emu.load_bios(state.settings.bios_path);
+    }
 
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) {
         std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
@@ -241,6 +297,7 @@ int run() {
                 }
                 ImGui::EndMenu();
             }
+            draw_emulation_menu(state);
             if (ImGui::BeginMenu(tr("menu_help"))) {
                 if (ImGui::MenuItem(tr("menu_about"))) {
                     state.show_about = true;
@@ -262,6 +319,10 @@ int run() {
 
         draw_main_content(state);
         draw_settings_window(state);
+
+        if (state.emu.bios_loaded() && state.emu.running) {
+            state.emu.run(100000);
+        }
 
         if (state.show_about) {
             ImGui::OpenPopup(tr("menu_about"));

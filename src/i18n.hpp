@@ -1,6 +1,8 @@
 #pragma once
 
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace emups1 {
 
@@ -12,5 +14,8 @@ const char* tr(const char* key);
 void set_language(const std::string& language);
 std::string current_language();
 std::string system_language();
+
+// Stable language codes with display names, e.g. {"en", "English"}.
+const std::vector<std::pair<std::string, const char*>>& available_languages();
 
 }  // namespace emups1
