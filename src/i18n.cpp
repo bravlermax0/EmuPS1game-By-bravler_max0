@@ -72,6 +72,9 @@ const std::unordered_map<std::string, Dict>& translations() {
             {"dialog_bios", "Select a BIOS file (scph*.bin)"},
             {"about_text", "EmuPS1game is a Sony PlayStation 1 emulator written in C++/SDL2.\n\nNo BIOS or game images are included.\nUse your own dumps from your console and your own games."},
             {"filter_images", "PS1 images (*.bin *.cue *.iso *.chd)"},
+            {"input_pad_mode", "Controller type"},
+            {"pad_digital", "Digital pad (D-Pad)"},
+            {"pad_analog", "DualShock (analog)"},
         }},
         {"ru", {
             {"menu_file", "Файл"},
@@ -130,6 +133,9 @@ const std::unordered_map<std::string, Dict>& translations() {
             {"dialog_bios", "Выберите файл BIOS (scph*.bin)"},
             {"about_text", "EmuPS1game - эмулятор Sony PlayStation 1 на C++/SDL2.\n\nBIOS и образы игр не входят в состав программы.\nИспользуйте собственные дампы с вашей консоли и ваших игр."},
             {"filter_images", "Образы PS1 (*.bin *.cue *.iso *.chd)"},
+            {"input_pad_mode", "Тип контроллера"},
+            {"pad_digital", "Цифровой (D-Pad)"},
+            {"pad_analog", "DualShock (аналоговый)"},
         }},
         {"uk", {
             {"menu_file", "Файл"},
@@ -188,6 +194,9 @@ const std::unordered_map<std::string, Dict>& translations() {
             {"dialog_bios", "Виберіть файл BIOS (scph*.bin)"},
             {"about_text", "EmuPS1game - емулятор Sony PlayStation 1 на C++/SDL2.\n\nBIOS та образи ігор не входять до складу програми.\nВикористовуйте власні дампи з вашої консолі та ваших ігор."},
             {"filter_images", "Образи PS1 (*.bin *.cue *.iso *.chd)"},
+            {"input_pad_mode", "Тип контролера"},
+            {"pad_digital", "Цифровий (D-Pad)"},
+            {"pad_analog", "DualShock (аналоговий)"},
         }},
         {"es", {
             {"menu_file", "Archivo"},
@@ -246,6 +255,9 @@ const std::unordered_map<std::string, Dict>& translations() {
             {"dialog_bios", "Selecciona un archivo BIOS (scph*.bin)"},
             {"about_text", "EmuPS1game es un emulador de Sony PlayStation 1 escrito en C++/SDL2.\n\nNo incluye BIOS ni imágenes de juegos.\nUsa tus propios volcados de tu consola y tus juegos."},
             {"filter_images", "Imágenes PS1 (*.bin *.cue *.iso *.chd)"},
+            {"input_pad_mode", "Tipo de mando"},
+            {"pad_digital", "Mando digital"},
+            {"pad_analog", "DualShock (analógico)"},
         }},
         {"fr", {
             {"menu_file", "Fichier"},
@@ -304,6 +316,9 @@ const std::unordered_map<std::string, Dict>& translations() {
             {"dialog_bios", "Sélectionnez un fichier BIOS (scph*.bin)"},
             {"about_text", "EmuPS1game est un émulateur de Sony PlayStation 1 écrit en C++/SDL2.\n\nAucun BIOS ni image de jeu n'est inclus.\nUtilisez vos propres dumps de votre console et de vos jeux."},
             {"filter_images", "Images PS1 (*.bin *.cue *.iso *.chd)"},
+            {"input_pad_mode", "Type de manette"},
+            {"pad_digital", "Manette digitale"},
+            {"pad_analog", "DualShock (analogique)"},
         }},
         {"de", {
             {"menu_file", "Datei"},
@@ -362,6 +377,9 @@ const std::unordered_map<std::string, Dict>& translations() {
             {"dialog_bios", "BIOS-Datei auswählen (scph*.bin)"},
             {"about_text", "EmuPS1game ist ein Sony-PlayStation-1-Emulator in C++/SDL2.\n\nEnthält kein BIOS und keine Spielabbilder.\nVerwende eigene Dumps deiner Konsole und deiner Spiele."},
             {"filter_images", "PS1-Abbilder (*.bin *.cue *.iso *.chd)"},
+            {"input_pad_mode", "Controllertyp"},
+            {"pad_digital", "Digital-Pad"},
+            {"pad_analog", "DualShock (analog)"},
         }},
         {"it", {
             {"menu_file", "File"},
@@ -420,6 +438,9 @@ const std::unordered_map<std::string, Dict>& translations() {
             {"dialog_bios", "Seleziona un file BIOS (scph*.bin)"},
             {"about_text", "EmuPS1game è un emulatore Sony PlayStation 1 scritto in C++/SDL2.\n\nNon include BIOS né immagini di giochi.\nUsa i tuoi dump della tua console e dei tuoi giochi."},
             {"filter_images", "Immagini PS1 (*.bin *.cue *.iso *.chd)"},
+            {"input_pad_mode", "Tipo di controller"},
+            {"pad_digital", "Pad digitale"},
+            {"pad_analog", "DualShock (analogico)"},
         }},
         {"pt", {
             {"menu_file", "Arquivo"},
@@ -478,6 +499,9 @@ const std::unordered_map<std::string, Dict>& translations() {
             {"dialog_bios", "Selecione um arquivo BIOS (scph*.bin)"},
             {"about_text", "EmuPS1game é um emulador de Sony PlayStation 1 escrito em C++/SDL2.\n\nNão inclui BIOS nem imagens de jogos.\nUse seus próprios dumps do seu console e dos seus jogos."},
             {"filter_images", "Imagens PS1 (*.bin *.cue *.iso *.chd)"},
+            {"input_pad_mode", "Tipo de controle"},
+            {"pad_digital", "Controle digital"},
+            {"pad_analog", "DualShock (analógico)"},
         }},
         {"pl", {
             {"menu_file", "Plik"},
@@ -536,6 +560,9 @@ const std::unordered_map<std::string, Dict>& translations() {
             {"dialog_bios", "Wybierz plik BIOS (scph*.bin)"},
             {"about_text", "EmuPS1game to emulator Sony PlayStation 1 napisany w C++/SDL2.\n\nNie zawiera BIOS ani obrazów gier.\nUżywaj własnych dumpów ze swojej konsoli i swoich gier."},
             {"filter_images", "Obrazy PS1 (*.bin *.cue *.iso *.chd)"},
+            {"input_pad_mode", "Typ kontrolera"},
+            {"pad_digital", "Pad cyfrowy"},
+            {"pad_analog", "DualShock (analogowy)"},
         }},
         {"tr", {
             {"menu_file", "Dosya"},
@@ -594,6 +621,9 @@ const std::unordered_map<std::string, Dict>& translations() {
             {"dialog_bios", "BIOS dosyası seçin (scph*.bin)"},
             {"about_text", "EmuPS1game, C++/SDL2 ile yazılmış bir Sony PlayStation 1 emülatörüdür.\n\nBIOS veya oyun kalıpları dahil değildir.\nKendi konsolunuzdan ve oyunlarınızdan aldığınız dökümleri kullanın."},
             {"filter_images", "PS1 kalıpları (*.bin *.cue *.iso *.chd)"},
+            {"input_pad_mode", "Kumanda tipi"},
+            {"pad_digital", "Dijital kumanda"},
+            {"pad_analog", "DualShock (analog)"},
         }},
         {"ja", {
             {"menu_file", "ファイル"},
@@ -652,6 +682,9 @@ const std::unordered_map<std::string, Dict>& translations() {
             {"dialog_bios", "BIOSファイルを選択 (scph*.bin)"},
             {"about_text", "EmuPS1gameはC++/SDL2で書かれたSony PlayStation 1エミュレータです。\n\nBIOSやゲームイメージは同梱されていません。\n自分でダンプしたものをご利用ください。"},
             {"filter_images", "PS1イメージ (*.bin *.cue *.iso *.chd)"},
+            {"input_pad_mode", "コントローラー種類"},
+            {"pad_digital", "デジタルパッド"},
+            {"pad_analog", "デュアルショック（アナログ）"},
         }},
         {"zh", {
             {"menu_file", "文件"},
@@ -710,6 +743,9 @@ const std::unordered_map<std::string, Dict>& translations() {
             {"dialog_bios", "选择 BIOS 文件 (scph*.bin)"},
             {"about_text", "EmuPS1game 是用 C++/SDL2 编写的索尼 PlayStation 1 模拟器。\n\n不包含 BIOS 和游戏镜像。\n请使用你自己的主机和游戏 dump。"},
             {"filter_images", "PS1 镜像 (*.bin *.cue *.iso *.chd)"},
+            {"input_pad_mode", "控制器类型"},
+            {"pad_digital", "数字手柄"},
+            {"pad_analog", "DualShock（模拟）"},
         }},
     };
     return t;

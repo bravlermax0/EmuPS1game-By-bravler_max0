@@ -15,7 +15,10 @@
 #include "loader.hpp"
 #include "settings.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 namespace emups1 {
@@ -33,11 +36,41 @@ const char* kInterpNames[] = {"None (classic)", "Gaussian", "Cubic", "Nearest"};
 const char* kSpeedNames[] = {"0.5x", "1x", "1.5x", "2x", "4x"};
 const int kSpeedValues[] = {0, 1, 2, 3, 4};
 
+struct AudioBridge {
+    SPU* spu = nullptr;
+    Settings* settings = nullptr;
+};
+
+void audio_callback(void* userdata, Uint8* stream, int len) {
+    auto* bridge = static_cast<AudioBridge*>(userdata);
+    int16_t* out = reinterpret_cast<int16_t*>(stream);
+    const int frames = len / static_cast<int>(2 * sizeof(int16_t));
+    if (bridge == nullptr || bridge->spu == nullptr) {
+        std::memset(stream, 0, len);
+        return;
+    }
+    bridge->spu->generate_samples(out, static_cast<size_t>(frames));
+    const int volume = (bridge->settings != nullptr && bridge->settings->audio_enabled)
+                           ? bridge->settings->volume : 0;
+    if (volume >= 100) {
+        return;
+    }
+    const int scaled = (volume << 7) / 100;
+    for (int i = 0; i < frames * 2; ++i) {
+        out[i] = static_cast<int16_t>((out[i] * scaled) >> 7);
+    }
+}
+
 struct AppState {
     Settings settings;
     GameInfo game;
     Emulator emu;
     SDL_Texture* emu_tex = nullptr;
+    int disp_x = 0;
+    int disp_y = 0;
+    int disp_w = 320;
+    int disp_h = 240;
+    int applied_filter = -1;
     bool emu_has_frame = false;
     bool show_settings = false;
     bool show_about = false;
@@ -48,17 +81,35 @@ void update_emu_texture(AppState& state) {
         return;
     }
     const GPU& gpu = state.emu.gpu;
-    static std::vector<uint32_t> rgba;
-    rgba.resize(static_cast<size_t>(GPU::kVramW) * GPU::kVramH);
-    for (size_t i = 0; i < rgba.size(); ++i) {
-        const uint16_t c = gpu.vram[i];
-        const uint32_t r = (c & 0x1Fu) * 255u / 31u;
-        const uint32_t g = ((c >> 5) & 0x1Fu) * 255u / 31u;
-        const uint32_t b = ((c >> 10) & 0x1Fu) * 255u / 31u;
-        rgba[i] = 0xFF000000u | (b << 16) | (g << 8) | r;
+    int x = gpu.disp_x;
+    int y = gpu.disp_y;
+    int w = gpu.disp_w;
+    int h = gpu.disp_h;
+    if (w <= 0 || h <= 0 || x < 0 || y < 0 || x + w > GPU::kVramW || y + h > GPU::kVramH) {
+        x = 0;
+        y = 0;
+        w = GPU::kVramW;
+        h = GPU::kVramH;
     }
-    SDL_UpdateTexture(state.emu_tex, nullptr, rgba.data(),
-                      static_cast<int>(GPU::kVramW * sizeof(uint32_t)));
+    static std::vector<uint32_t> rgba;
+    rgba.resize(static_cast<size_t>(w) * h);
+    for (int row = 0; row < h; ++row) {
+        const uint16_t* src = &gpu.vram[static_cast<size_t>(y + row) * GPU::kVramW + x];
+        uint32_t* dst = &rgba[static_cast<size_t>(row) * w];
+        for (int col = 0; col < w; ++col) {
+            const uint16_t c = src[col];
+            const uint32_t r = (c & 0x1Fu) * 255u / 31u;
+            const uint32_t g = ((c >> 5) & 0x1Fu) * 255u / 31u;
+            const uint32_t b = ((c >> 10) & 0x1Fu) * 255u / 31u;
+            dst[col] = 0xFF000000u | (b << 16) | (g << 8) | r;
+        }
+    }
+    SDL_Rect dst_rect{0, 0, w, h};
+    SDL_UpdateTexture(state.emu_tex, &dst_rect, rgba.data(), w * sizeof(uint32_t));
+    state.disp_x = x;
+    state.disp_y = y;
+    state.disp_w = w;
+    state.disp_h = h;
     state.emu_has_frame = true;
 }
 
@@ -86,6 +137,78 @@ ImVec2 emu_screen_size(const AppState& state) {
         w = h * ratio;
     }
     return ImVec2(w, h);
+}
+
+void apply_pad_button(AppState& state, int button, bool down) {
+    state.emu.pads.set_button(button, down);
+}
+
+bool handle_key_event(AppState& state, const SDL_KeyboardEvent& key, bool down) {
+    switch (key.keysym.sym) {
+        case SDLK_UP: apply_pad_button(state, Controllers::kUp, down); return true;
+        case SDLK_DOWN: apply_pad_button(state, Controllers::kDown, down); return true;
+        case SDLK_LEFT: apply_pad_button(state, Controllers::kLeft, down); return true;
+        case SDLK_RIGHT: apply_pad_button(state, Controllers::kRight, down); return true;
+        case SDLK_z: apply_pad_button(state, Controllers::kCross, down); return true;
+        case SDLK_x: apply_pad_button(state, Controllers::kSquare, down); return true;
+        case SDLK_s: apply_pad_button(state, Controllers::kCircle, down); return true;
+        case SDLK_a: apply_pad_button(state, Controllers::kTriangle, down); return true;
+        case SDLK_q: apply_pad_button(state, Controllers::kL1, down); return true;
+        case SDLK_e: apply_pad_button(state, Controllers::kR1, down); return true;
+        case SDLK_1: apply_pad_button(state, Controllers::kL2, down); return true;
+        case SDLK_3: apply_pad_button(state, Controllers::kR2, down); return true;
+        case SDLK_RETURN: apply_pad_button(state, Controllers::kStart, down); return true;
+        case SDLK_BACKSPACE: apply_pad_button(state, Controllers::kSelect, down); return true;
+        default: return false;
+    }
+}
+
+void handle_controller_button(AppState& state, Uint8 button, bool down) {
+    switch (button) {
+        case SDL_CONTROLLER_BUTTON_A: apply_pad_button(state, Controllers::kCross, down); break;
+        case SDL_CONTROLLER_BUTTON_B: apply_pad_button(state, Controllers::kCircle, down); break;
+        case SDL_CONTROLLER_BUTTON_X: apply_pad_button(state, Controllers::kSquare, down); break;
+        case SDL_CONTROLLER_BUTTON_Y: apply_pad_button(state, Controllers::kTriangle, down); break;
+        case SDL_CONTROLLER_BUTTON_START: apply_pad_button(state, Controllers::kStart, down); break;
+        case SDL_CONTROLLER_BUTTON_BACK: apply_pad_button(state, Controllers::kSelect, down); break;
+        case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: apply_pad_button(state, Controllers::kL1, down); break;
+        case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: apply_pad_button(state, Controllers::kR1, down); break;
+        case SDL_CONTROLLER_BUTTON_LEFTSTICK: apply_pad_button(state, Controllers::kL3, down); break;
+        case SDL_CONTROLLER_BUTTON_RIGHTSTICK: apply_pad_button(state, Controllers::kR3, down); break;
+        case SDL_CONTROLLER_BUTTON_DPAD_UP: apply_pad_button(state, Controllers::kUp, down); break;
+        case SDL_CONTROLLER_BUTTON_DPAD_DOWN: apply_pad_button(state, Controllers::kDown, down); break;
+        case SDL_CONTROLLER_BUTTON_DPAD_LEFT: apply_pad_button(state, Controllers::kLeft, down); break;
+        case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: apply_pad_button(state, Controllers::kRight, down); break;
+        default: break;
+    }
+}
+
+void handle_controller_axis(AppState& state, Uint8 axis, int16_t raw) {
+    int stick = -1;
+    int trig = -1;
+    switch (axis) {
+        case SDL_CONTROLLER_AXIS_LEFTX: stick = 0; break;
+        case SDL_CONTROLLER_AXIS_LEFTY: stick = 1; break;
+        case SDL_CONTROLLER_AXIS_RIGHTX: stick = 2; break;
+        case SDL_CONTROLLER_AXIS_RIGHTY: stick = 3; break;
+        case SDL_CONTROLLER_AXIS_TRIGGERLEFT: trig = Controllers::kL2; break;
+        case SDL_CONTROLLER_AXIS_TRIGGERRIGHT: trig = Controllers::kR2; break;
+        default: return;
+    }
+    if (trig >= 0) {
+        apply_pad_button(state, trig, raw > 8000);
+        return;
+    }
+    const int deadzone = static_cast<int>(state.settings.pad_deadzone * 32767.0f);
+    if (std::abs(static_cast<int>(raw)) < deadzone) {
+        state.emu.pads.set_axis(stick, 0x80);
+        return;
+    }
+    const float sens = state.settings.analog_sensitivity;
+    float norm = static_cast<float>(raw) / 32767.0f * sens;
+    norm = std::max(-1.0f, std::min(1.0f, norm));
+    const uint8_t value = static_cast<uint8_t>(std::lround(128.0f + norm * 127.0f));
+    state.emu.pads.set_axis(stick, value);
 }
 
 void draw_settings_window(AppState& state) {
@@ -131,6 +254,8 @@ void draw_settings_window(AppState& state) {
             if (ImGui::SliderFloat(tr("input_sensitivity"), &sensitivity, 0.5f, 2.0f, "%.2fx")) {
                 s.analog_sensitivity = sensitivity;
             }
+            const char* pad_modes[] = {tr("pad_digital"), tr("pad_analog")};
+            ImGui::Combo(tr("input_pad_mode"), &s.pad_mode, pad_modes, IM_ARRAYSIZE(pad_modes));
             ImGui::Separator();
             ImGui::TextDisabled("Game devices: %d", SDL_NumJoysticks());
             ImGui::EndTabItem();
@@ -260,8 +385,12 @@ void draw_main_content(AppState& state) {
     ImGui::Separator();
     if (state.emu_has_frame && state.emu_tex != nullptr) {
         const ImVec2 size = emu_screen_size(state);
+        const ImVec2 uv0(static_cast<float>(state.disp_x) / GPU::kVramW,
+                         static_cast<float>(state.disp_y) / GPU::kVramH);
+        const ImVec2 uv1(static_cast<float>(state.disp_x + state.disp_w) / GPU::kVramW,
+                         static_cast<float>(state.disp_y + state.disp_h) / GPU::kVramH);
         ImGui::Image(static_cast<ImTextureID>(reinterpret_cast<intptr_t>(state.emu_tex)),
-                     size);
+                     size, uv0, uv1);
     }
     ImGui::Separator();
     ImGui::TextColored(ImVec4(0.5f, 0.7f, 1.0f, 1.0f), "%s", tr("status_core_wip"));
@@ -317,6 +446,25 @@ int run() {
         GPU::kVramW, GPU::kVramH);
     state.emu_tex = emu_tex;
 
+    AudioBridge audio_bridge;
+    audio_bridge.spu = &state.emu.spu;
+    audio_bridge.settings = &state.settings;
+    SDL_AudioSpec audio_want{};
+    audio_want.freq = 44100;
+    audio_want.format = AUDIO_S16SYS;
+    audio_want.channels = 2;
+    audio_want.samples = 512 << std::min(std::max(state.settings.audio_latency, 0), 2);
+    audio_want.callback = audio_callback;
+    audio_want.userdata = &audio_bridge;
+    SDL_AudioSpec audio_have{};
+    const SDL_AudioDeviceID audio_dev = SDL_OpenAudioDevice(nullptr, 0, &audio_want, &audio_have, 0);
+    if (audio_dev == 0) {
+        LOG_WARN("APP", "failed to open audio device: %s", SDL_GetError());
+    } else {
+        LOG_INFO("APP", "audio device opened: %d Hz, %d frames buffer", audio_have.freq, audio_have.samples);
+        SDL_PauseAudioDevice(audio_dev, 1);
+    }
+
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
@@ -326,14 +474,40 @@ int run() {
     ImGui_ImplSDL2_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer2_Init(renderer);
 
+    static constexpr double kSpeedMultipliers[] = {0.5, 1.0, 1.5, 2.0, 4.0};
+    static constexpr double kFrameDuration = 1.0 / 60.0;
+    Uint64 perf_last = SDL_GetPerformanceCounter();
+    double accumulator = 0.0;
+    int frames_since_update = 0;
+
     bool running = true;
     while (running) {
-        const Uint32 frame_start = SDL_GetTicks();
+        const Uint64 perf_now = SDL_GetPerformanceCounter();
+        const double dt = static_cast<double>(perf_now - perf_last) /
+                          static_cast<double>(SDL_GetPerformanceFrequency());
+        perf_last = perf_now;
+
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL2_ProcessEvent(&event);
             if (event.type == SDL_QUIT) {
                 running = false;
+            } else if (event.type == SDL_CONTROLLERDEVICEADDED) {
+                SDL_GameControllerOpen(event.cdevice.which);
+            } else if (event.type == SDL_CONTROLLERDEVICEREMOVED) {
+                SDL_GameControllerClose(SDL_GameControllerFromInstanceID(event.cdevice.which));
+            } else if (event.type == SDL_CONTROLLERBUTTONDOWN) {
+                handle_controller_button(state, event.cbutton.button, true);
+            } else if (event.type == SDL_CONTROLLERBUTTONUP) {
+                handle_controller_button(state, event.cbutton.button, false);
+            } else if (event.type == SDL_CONTROLLERAXISMOTION) {
+                handle_controller_axis(state, event.caxis.axis, event.caxis.value);
+            } else if (!ImGui::GetIO().WantCaptureKeyboard) {
+                if (event.type == SDL_KEYDOWN && !event.key.repeat) {
+                    handle_key_event(state, event.key, true);
+                } else if (event.type == SDL_KEYUP) {
+                    handle_key_event(state, event.key, false);
+                }
             }
         }
 
@@ -390,9 +564,51 @@ int run() {
         draw_main_content(state);
         draw_settings_window(state);
 
+        state.emu.pads.pad_mode = state.settings.pad_mode;
+        if (state.applied_filter != state.settings.texture_filter) {
+            state.applied_filter = state.settings.texture_filter;
+            if (emu_tex != nullptr) {
+                SDL_SetTextureScaleMode(emu_tex, state.settings.texture_filter == 1
+                                                    ? SDL_ScaleModeLinear
+                                                    : SDL_ScaleModeNearest);
+            }
+        }
+        if (audio_dev != 0) {
+            SDL_PauseAudioDevice(audio_dev, state.emu.running ? 0 : 1);
+        }
+
         if (state.emu.bios_loaded() && state.emu.running) {
-            state.emu.frame();
-            update_emu_texture(state);
+            const int speed_index = std::min(std::max(state.settings.speed_index, 0), 4);
+            const double speed = kSpeedMultipliers[speed_index];
+            if (state.settings.limit_fps) {
+                accumulator += dt * speed;
+                if (accumulator > 0.25) {
+                    accumulator = 0.25;
+                }
+                int catchup = 0;
+                while (accumulator >= kFrameDuration && catchup < 3) {
+                    state.emu.frame();
+                    if (frames_since_update >= state.settings.frame_skip) {
+                        update_emu_texture(state);
+                        frames_since_update = 0;
+                    } else {
+                        ++frames_since_update;
+                    }
+                    accumulator -= kFrameDuration;
+                    ++catchup;
+                }
+                if (accumulator < kFrameDuration) {
+                    SDL_Delay(1);
+                }
+            } else {
+                state.emu.frame();
+                if (frames_since_update >= state.settings.frame_skip) {
+                    update_emu_texture(state);
+                    frames_since_update = 0;
+                } else {
+                    ++frames_since_update;
+                }
+            }
         }
 
         if (state.show_about) {
@@ -412,15 +628,11 @@ int run() {
         SDL_RenderClear(renderer);
         ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), renderer);
         SDL_RenderPresent(renderer);
-
-        if (state.settings.limit_fps) {
-            const Uint32 elapsed = SDL_GetTicks() - frame_start;
-            if (elapsed < 16) {
-                SDL_Delay(16 - elapsed);
-            }
-        }
     }
 
+    if (audio_dev != 0) {
+        SDL_CloseAudioDevice(audio_dev);
+    }
     state.settings.save();
     LOG_INFO("APP", "shutting down");
     Log::close();

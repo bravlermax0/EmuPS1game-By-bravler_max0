@@ -10,6 +10,8 @@ class GPU;
 class Memory;
 class CDROM;
 class MDEC;
+class SPU;
+class Controllers;
 
 // Interrupt controller, DMA controller and root counters (timers).
 class Hardware {
@@ -18,6 +20,8 @@ public:
     Memory* mem = nullptr;
     CDROM* cdrom = nullptr;
     MDEC* mdec = nullptr;
+    SPU* spu = nullptr;
+    Controllers* pads = nullptr;
 
     uint32_t i_stat = 0;
     uint32_t i_mask = 0;

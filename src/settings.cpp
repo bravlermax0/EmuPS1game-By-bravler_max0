@@ -77,6 +77,7 @@ bool Settings::load() {
     get_int("audio_interp", audio_interp);
     get_float("pad_deadzone", pad_deadzone);
     get_float("analog_sensitivity", analog_sensitivity);
+    get_int("pad_mode", pad_mode);
     get_int("speed_index", speed_index);
     get_int("frame_skip", frame_skip);
     get_bool("limit_fps", limit_fps);
@@ -124,6 +125,7 @@ void Settings::save() const {
     w_int("audio_interp", audio_interp);
     w_float("pad_deadzone", pad_deadzone);
     w_float("analog_sensitivity", analog_sensitivity);
+    w_int("pad_mode", pad_mode);
     w_int("speed_index", speed_index);
     w_int("frame_skip", frame_skip);
     w_bool("limit_fps", limit_fps);

@@ -23,6 +23,7 @@ struct Settings {
 
     float pad_deadzone = 0.15f;
     float analog_sensitivity = 1.0f;
+    int pad_mode = 0;  // 0 = digital, 1 = analog (DualShock)
 
     int speed_index = 1;
     int frame_skip = 0;

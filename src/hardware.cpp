@@ -1,10 +1,12 @@
 #include "hardware.hpp"
 
 #include "cdrom.hpp"
+#include "controllers.hpp"
 #include "gpu.hpp"
 #include "log.hpp"
 #include "mdec.hpp"
 #include "memory.hpp"
+#include "spu.hpp"
 
 #include <algorithm>
 
@@ -18,6 +20,15 @@ constexpr uint32_t kIrqDma = 1u << 3;
 constexpr uint32_t kIrqTimer0 = 1u << 4;
 constexpr uint32_t kIrqTimer1 = 1u << 5;
 constexpr uint32_t kIrqTimer2 = 1u << 6;
+constexpr uint32_t kIrqCtrl = 1u << 7;
+
+bool is_joy_reg(uint32_t addr) {
+    return addr >= 0x1F801040u && addr <= 0x1F80104Fu;
+}
+
+bool is_spu_reg(uint32_t addr) {
+    return addr >= 0x1F801C00u && addr <= 0x1F801DFFu;
+}
 
 bool is_cdrom_reg(uint32_t addr) {
     return addr >= 0x1F801800u && addr <= 0x1F801803u;
@@ -26,6 +37,12 @@ bool is_cdrom_reg(uint32_t addr) {
 }  // namespace
 
 uint32_t Hardware::io_read32(uint32_t addr) {
+    if (is_joy_reg(addr) && pads != nullptr) {
+        return pads->read_reg(addr & ~1u);
+    }
+    if (is_spu_reg(addr) && spu != nullptr) {
+        return spu->read16(addr & ~1u);
+    }
     if (is_cdrom_reg(addr) && cdrom != nullptr) {
         return cdrom->read_reg(static_cast<uint8_t>(addr & 3u));
     }
@@ -64,6 +81,12 @@ uint32_t Hardware::io_read32(uint32_t addr) {
 }
 
 uint16_t Hardware::io_read16(uint32_t addr) {
+    if (is_joy_reg(addr) && pads != nullptr) {
+        return pads->read_reg(addr);
+    }
+    if (is_spu_reg(addr) && spu != nullptr) {
+        return spu->read16(addr);
+    }
     if (is_cdrom_reg(addr) && cdrom != nullptr) {
         return cdrom->read_reg(static_cast<uint8_t>(addr & 3u));
     }
@@ -71,6 +94,12 @@ uint16_t Hardware::io_read16(uint32_t addr) {
 }
 
 uint8_t Hardware::io_read8(uint32_t addr) {
+    if (is_joy_reg(addr) && pads != nullptr) {
+        return static_cast<uint8_t>(pads->read_reg(addr & ~1u));
+    }
+    if (is_spu_reg(addr) && spu != nullptr) {
+        return static_cast<uint8_t>(spu->read16(addr & ~1u));
+    }
     if (is_cdrom_reg(addr) && cdrom != nullptr) {
         return cdrom->read_reg(static_cast<uint8_t>(addr & 3u));
     }
@@ -78,6 +107,14 @@ uint8_t Hardware::io_read8(uint32_t addr) {
 }
 
 void Hardware::io_write32(uint32_t addr, uint32_t value) {
+    if (is_joy_reg(addr) && pads != nullptr) {
+        pads->write_reg(addr & ~1u, static_cast<uint16_t>(value));
+        return;
+    }
+    if (is_spu_reg(addr) && spu != nullptr) {
+        spu->write16(addr & ~1u, static_cast<uint16_t>(value));
+        return;
+    }
     if (is_cdrom_reg(addr) && cdrom != nullptr) {
         cdrom->write_reg(static_cast<uint8_t>(addr & 3u), static_cast<uint8_t>(value));
         return;
@@ -120,6 +157,14 @@ void Hardware::io_write32(uint32_t addr, uint32_t value) {
 }
 
 void Hardware::io_write16(uint32_t addr, uint16_t value) {
+    if (is_joy_reg(addr) && pads != nullptr) {
+        pads->write_reg(addr, value);
+        return;
+    }
+    if (is_spu_reg(addr) && spu != nullptr) {
+        spu->write16(addr, value);
+        return;
+    }
     if (is_cdrom_reg(addr) && cdrom != nullptr) {
         cdrom->write_reg(static_cast<uint8_t>(addr & 3u), static_cast<uint8_t>(value));
         return;
@@ -128,6 +173,14 @@ void Hardware::io_write16(uint32_t addr, uint16_t value) {
 }
 
 void Hardware::io_write8(uint32_t addr, uint8_t value) {
+    if (is_joy_reg(addr) && pads != nullptr) {
+        pads->write_reg(addr & ~1u, value);
+        return;
+    }
+    if (is_spu_reg(addr) && spu != nullptr) {
+        spu->write16(addr & ~1u, value);
+        return;
+    }
     if (is_cdrom_reg(addr) && cdrom != nullptr) {
         cdrom->write_reg(static_cast<uint8_t>(addr & 3u), value);
         return;
@@ -185,6 +238,20 @@ void Hardware::run_channel(int ch) {
                 mdec->dma_write_word(mem->read32(addr));
             } else {
                 mem->write32(addr, mdec->dma_read_word());
+            }
+            addr = (addr + 4) & 0x1FFFFCu;
+        }
+    } else if (ch == 4) {
+        if (spu == nullptr) {
+            return;
+        }
+        const uint32_t words = c.bcr & 0xFFFFu;
+        uint32_t addr = c.madr & 0x1FFFFCu;
+        for (uint32_t i = 0; i < words; ++i) {
+            if (from_ram) {
+                spu->dma_write_word(mem->read32(addr));
+            } else {
+                mem->write32(addr, spu->dma_read_word());
             }
             addr = (addr + 4) & 0x1FFFFCu;
         }

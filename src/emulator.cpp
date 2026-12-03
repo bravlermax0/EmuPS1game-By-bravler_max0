@@ -17,6 +17,9 @@ Emulator::Emulator() {
     hw.gpu = &gpu;
     hw.cdrom = &cdrom;
     hw.mdec = &mdec;
+    hw.spu = &spu;
+    hw.pads = &pads;
+    pads.hw = &hw;
     cdrom.hw = &hw;
     cdrom.disc = &disc;
     cpu.i_stat_ptr = &hw.i_stat;
@@ -50,6 +53,8 @@ void Emulator::reset() {
     cpu.reset();
     gpu.reset();
     cdrom.reset();
+    spu.reset();
+    pads.reset();
     hw.i_stat = 0;
     hw.i_mask = 0;
     hw.dpcr = 0x07654321u;
