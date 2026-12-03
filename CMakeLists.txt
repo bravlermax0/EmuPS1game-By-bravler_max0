@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(EmuPS1game VERSION 0.5.0 LANGUAGES CXX)
+project(EmuPS1game VERSION 0.6.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -29,6 +29,8 @@ add_executable(EmuPS1game
     src/icon.cpp
     src/emulator.cpp
     src/cpu.cpp
+    src/gte.cpp
+    src/mdec.cpp
     src/memory.cpp
     src/gpu.cpp
     src/hardware.cpp
@@ -41,18 +43,24 @@ target_include_directories(EmuPS1game PRIVATE src)
 target_link_libraries(EmuPS1game PRIVATE imgui)
 
 enable_testing()
-add_executable(cpu_test tests/cpu_test.cpp src/cpu.cpp src/memory.cpp src/emulator.cpp
-    src/gpu.cpp src/hardware.cpp src/disc.cpp src/cdrom.cpp src/log.cpp)
+add_executable(cpu_test tests/cpu_test.cpp src/cpu.cpp src/gte.cpp src/mdec.cpp src/memory.cpp
+    src/emulator.cpp src/gpu.cpp src/hardware.cpp src/disc.cpp src/cdrom.cpp src/log.cpp)
 target_include_directories(cpu_test PRIVATE src)
 add_test(NAME cpu_test COMMAND cpu_test)
-add_executable(gpu_test tests/gpu_test.cpp src/gpu.cpp src/hardware.cpp src/memory.cpp
+add_executable(gpu_test tests/gpu_test.cpp src/gpu.cpp src/mdec.cpp src/hardware.cpp src/memory.cpp
     src/disc.cpp src/cdrom.cpp src/log.cpp)
 target_include_directories(gpu_test PRIVATE src)
 add_test(NAME gpu_test COMMAND gpu_test)
-add_executable(disc_test tests/disc_test.cpp src/disc.cpp src/cdrom.cpp src/hardware.cpp
+add_executable(disc_test tests/disc_test.cpp src/disc.cpp src/cdrom.cpp src/mdec.cpp src/hardware.cpp
     src/memory.cpp src/gpu.cpp src/log.cpp)
 target_include_directories(disc_test PRIVATE src)
 add_test(NAME disc_test COMMAND disc_test)
+add_executable(gte_test tests/gte_test.cpp src/gte.cpp src/log.cpp)
+target_include_directories(gte_test PRIVATE src)
+add_test(NAME gte_test COMMAND gte_test)
+add_executable(mdec_test tests/mdec_test.cpp src/mdec.cpp src/log.cpp)
+target_include_directories(mdec_test PRIVATE src)
+add_test(NAME mdec_test COMMAND mdec_test)
 
 if(WIN32)
     target_link_libraries(EmuPS1game PRIVATE comdlg32)

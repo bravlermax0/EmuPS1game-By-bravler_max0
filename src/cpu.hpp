@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "gte.hpp"
 #include "memory.hpp"
 
 namespace emups1 {
@@ -21,8 +22,7 @@ public:
     bool in_delay_slot = false;
 
     uint32_t cop0[32] = {};
-    uint32_t gte_data[32] = {};
-    uint32_t gte_ctrl[32] = {};
+    GTE gte;
 
     uint64_t instr_count = 0;
     bool halted = false;

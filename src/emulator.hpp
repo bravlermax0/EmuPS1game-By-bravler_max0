@@ -7,6 +7,7 @@
 #include "disc.hpp"
 #include "gpu.hpp"
 #include "hardware.hpp"
+#include "mdec.hpp"
 #include "memory.hpp"
 
 namespace emups1 {
@@ -20,6 +21,7 @@ public:
     GPU gpu;
     Hardware hw;
     CDROM cdrom;
+    MDEC mdec;
     Disc disc;
     bool running = false;
     std::string bios_path_used;

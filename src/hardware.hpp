@@ -9,6 +9,7 @@ namespace emups1 {
 class GPU;
 class Memory;
 class CDROM;
+class MDEC;
 
 // Interrupt controller, DMA controller and root counters (timers).
 class Hardware {
@@ -16,6 +17,7 @@ public:
     GPU* gpu = nullptr;
     Memory* mem = nullptr;
     CDROM* cdrom = nullptr;
+    MDEC* mdec = nullptr;
 
     uint32_t i_stat = 0;
     uint32_t i_mask = 0;

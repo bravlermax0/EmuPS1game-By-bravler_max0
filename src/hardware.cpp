@@ -3,6 +3,7 @@
 #include "cdrom.hpp"
 #include "gpu.hpp"
 #include "log.hpp"
+#include "mdec.hpp"
 #include "memory.hpp"
 
 #include <algorithm>
@@ -35,6 +36,8 @@ uint32_t Hardware::io_read32(uint32_t addr) {
         case 0x1F8010F4u: return dicr;
         case 0x1F801810u: return gpu->read_gpuread();
         case 0x1F801814u: return gpu->read_status();
+        case 0x1F801820u: return mdec != nullptr ? mdec->read_data() : 0xFFFFFFFFu;
+        case 0x1F801824u: return mdec != nullptr ? mdec->read_status() : 0;
         default: break;
     }
     if (addr >= 0x1F801080u && addr < 0x1F8010F0u) {
@@ -86,6 +89,8 @@ void Hardware::io_write32(uint32_t addr, uint32_t value) {
         case 0x1F8010F4u: dicr = value & 0x00FFFFFFu; return;
         case 0x1F801810u: gpu->write_gp0(value); return;
         case 0x1F801814u: gpu->write_gp1(value); return;
+        case 0x1F801820u: if (mdec != nullptr) mdec->write_data(value); return;
+        case 0x1F801824u: if (mdec != nullptr) mdec->write_control(value); return;
         default: break;
     }
     if (addr >= 0x1F801080u && addr < 0x1F8010F0u) {
@@ -168,6 +173,20 @@ void Hardware::run_channel(int ch) {
                 }
                 addr = (addr + 4) & 0x1FFFFCu;
             }
+        }
+    } else if (ch == 0 || ch == 1) {
+        if (mdec == nullptr) {
+            return;
+        }
+        const uint32_t words = c.bcr & 0xFFFFu;
+        uint32_t addr = c.madr & 0x1FFFFCu;
+        for (uint32_t i = 0; i < words; ++i) {
+            if (from_ram) {
+                mdec->dma_write_word(mem->read32(addr));
+            } else {
+                mem->write32(addr, mdec->dma_read_word());
+            }
+            addr = (addr + 4) & 0x1FFFFCu;
         }
     } else if (ch == 3) {
         const uint32_t words = c.bcr & 0xFFFFu;

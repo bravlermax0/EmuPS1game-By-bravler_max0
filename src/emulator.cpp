@@ -16,6 +16,7 @@ Emulator::Emulator() {
     hw.mem = &mem;
     hw.gpu = &gpu;
     hw.cdrom = &cdrom;
+    hw.mdec = &mdec;
     cdrom.hw = &hw;
     cdrom.disc = &disc;
     cpu.i_stat_ptr = &hw.i_stat;

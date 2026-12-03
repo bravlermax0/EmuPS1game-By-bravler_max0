@@ -17,8 +17,7 @@ void CPU::reset() {
     current_pc = pc;
     in_delay_slot = false;
     std::memset(cop0, 0, sizeof(cop0));
-    std::memset(gte_data, 0, sizeof(gte_data));
-    std::memset(gte_ctrl, 0, sizeof(gte_ctrl));
+    gte.reset();
     cop0[kSR] = 0x10900000u;
     cop0[kPRID] = 0x00000002u;
     cop0[kCAUSE] = 0x00000000u;
@@ -268,11 +267,12 @@ uint32_t CPU::execute_cop2(uint32_t instr, uint32_t op2) {
     const uint32_t rd = (instr >> 11) & 31u;
     const uint32_t rt = (instr >> 16) & 31u;
     switch (op2) {
-        case 0x00: issue_load(rt, gte_data[rd]); return 0;
-        case 0x02: issue_load(rt, gte_ctrl[rd]); return 0;
-        case 0x04: gte_data[rd] = regs[rt]; return 0;
-        case 0x06: gte_ctrl[rd] = regs[rt]; return 0;
-        default: return 0;  // GTE commands — stub until Stage 4
+        case 0x00: issue_load(rt, gte.read_data(rd)); return 0;
+        case 0x02: issue_load(rt, gte.read_ctrl(rd)); return 0;
+        case 0x04: gte.write_data(rd, regs[rt]); return 0;
+        case 0x06: gte.write_ctrl(rd, regs[rt]); return 0;
+        case 0x10: gte.execute(instr); return 0;
+        default: return 0;
     }
 }
 
