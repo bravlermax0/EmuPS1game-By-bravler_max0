@@ -31,7 +31,21 @@ constexpr uint32_t kFlagDivOverflow = 1u << 17;
 
 uint32_t count_leading_bits(uint32_t value) {
     if (value & 0x80000000u) value ^= 0xFFFFFFFFu;
-    return value == 0 ? 32u : static_cast<uint32_t>(__builtin_clz(value));
+    uint32_t count = 0;
+    while (count < 32 && (value & 0x80000000u) == 0) {
+        value <<= 1;
+        ++count;
+    }
+    return count;
+}
+
+uint32_t leading_zeros(uint32_t value) {
+    uint32_t count = 0;
+    while (count < 32 && (value & 0x80000000u) == 0) {
+        value <<= 1;
+        ++count;
+    }
+    return count;
 }
 
 const uint32_t kUnrTable[257] = {
@@ -196,7 +210,7 @@ uint32_t GTE::unr_divide(uint32_t lhs, uint32_t rhs) {
         return 0x1FFFF;
     }
     const uint32_t shift =
-        (rhs == 0) ? 16 : static_cast<uint32_t>(__builtin_clz(static_cast<uint32_t>(rhs) << 16));
+        (rhs == 0) ? 16 : leading_zeros(static_cast<uint32_t>(rhs) << 16);
     lhs <<= shift;
     rhs <<= shift;
     const uint32_t divisor = rhs | 0x8000u;
