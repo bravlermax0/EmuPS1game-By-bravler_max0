@@ -8,12 +8,14 @@
 #include "imgui.h"
 
 #include "emulator.hpp"
+#include "gpu.hpp"
 #include "i18n.hpp"
 #include "icon.hpp"
 #include "loader.hpp"
 #include "settings.hpp"
 
 #include <cstdio>
+#include <vector>
 
 namespace emups1 {
 namespace {
@@ -34,9 +36,56 @@ struct AppState {
     Settings settings;
     GameInfo game;
     Emulator emu;
+    SDL_Texture* emu_tex = nullptr;
+    bool emu_has_frame = false;
     bool show_settings = false;
     bool show_about = false;
 };
+
+void update_emu_texture(AppState& state) {
+    if (state.emu_tex == nullptr) {
+        return;
+    }
+    const GPU& gpu = state.emu.gpu;
+    static std::vector<uint32_t> rgba;
+    rgba.resize(static_cast<size_t>(GPU::kVramW) * GPU::kVramH);
+    for (size_t i = 0; i < rgba.size(); ++i) {
+        const uint16_t c = gpu.vram[i];
+        const uint32_t r = (c & 0x1Fu) * 255u / 31u;
+        const uint32_t g = ((c >> 5) & 0x1Fu) * 255u / 31u;
+        const uint32_t b = ((c >> 10) & 0x1Fu) * 255u / 31u;
+        rgba[i] = 0xFF000000u | (b << 16) | (g << 8) | r;
+    }
+    SDL_UpdateTexture(state.emu_tex, nullptr, rgba.data(),
+                      static_cast<int>(GPU::kVramW * sizeof(uint32_t)));
+    state.emu_has_frame = true;
+}
+
+ImVec2 emu_screen_size(const AppState& state) {
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImVec2 avail = vp->WorkSize;
+    avail.y -= 140.0f;
+    if (avail.y < 60.0f) {
+        avail.y = 60.0f;
+    }
+    float ratio = static_cast<float>(state.emu.gpu.disp_w) /
+                  static_cast<float>(state.emu.gpu.disp_h);
+    if (ratio <= 0.0f || state.emu.gpu.disp_h == 0) {
+        ratio = 4.0f / 3.0f;
+    }
+    if (state.settings.aspect_mode == 0) {
+        ratio = 4.0f / 3.0f;
+    } else if (state.settings.aspect_mode == 1) {
+        ratio = 16.0f / 9.0f;
+    }
+    float w = avail.x;
+    float h = w / ratio;
+    if (h > avail.y) {
+        h = avail.y;
+        w = h * ratio;
+    }
+    return ImVec2(w, h);
+}
 
 void draw_settings_window(AppState& state) {
     if (!state.show_settings) {
@@ -208,6 +257,12 @@ void draw_main_content(AppState& state) {
                     static_cast<unsigned long long>(state.emu.cpu.instr_count));
     }
     ImGui::Separator();
+    if (state.emu_has_frame && state.emu_tex != nullptr) {
+        const ImVec2 size = emu_screen_size(state);
+        ImGui::Image(static_cast<ImTextureID>(reinterpret_cast<intptr_t>(state.emu_tex)),
+                     size);
+    }
+    ImGui::Separator();
     ImGui::TextColored(ImVec4(0.5f, 0.7f, 1.0f, 1.0f), "%s", tr("status_core_wip"));
     ImGui::End();
     ImGui::PopStyleVar();
@@ -252,6 +307,11 @@ int run() {
         return 1;
     }
 
+    SDL_Texture* emu_tex = SDL_CreateTexture(
+        renderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING,
+        GPU::kVramW, GPU::kVramH);
+    state.emu_tex = emu_tex;
+
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
@@ -263,6 +323,7 @@ int run() {
 
     bool running = true;
     while (running) {
+        const Uint32 frame_start = SDL_GetTicks();
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL2_ProcessEvent(&event);
@@ -321,7 +382,8 @@ int run() {
         draw_settings_window(state);
 
         if (state.emu.bios_loaded() && state.emu.running) {
-            state.emu.run(100000);
+            state.emu.frame();
+            update_emu_texture(state);
         }
 
         if (state.show_about) {
@@ -341,12 +403,22 @@ int run() {
         SDL_RenderClear(renderer);
         ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), renderer);
         SDL_RenderPresent(renderer);
+
+        if (state.settings.limit_fps) {
+            const Uint32 elapsed = SDL_GetTicks() - frame_start;
+            if (elapsed < 16) {
+                SDL_Delay(16 - elapsed);
+            }
+        }
     }
 
     state.settings.save();
     ImGui_ImplSDLRenderer2_Shutdown();
     ImGui_ImplSDL2_Shutdown();
     ImGui::DestroyContext();
+    if (emu_tex != nullptr) {
+        SDL_DestroyTexture(emu_tex);
+    }
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();

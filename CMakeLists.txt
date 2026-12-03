@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(EmuPS1game VERSION 0.3.0 LANGUAGES CXX)
+project(EmuPS1game VERSION 0.4.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -30,15 +30,21 @@ add_executable(EmuPS1game
     src/emulator.cpp
     src/cpu.cpp
     src/memory.cpp
+    src/gpu.cpp
+    src/hardware.cpp
 )
 
 target_include_directories(EmuPS1game PRIVATE src)
 target_link_libraries(EmuPS1game PRIVATE imgui)
 
 enable_testing()
-add_executable(cpu_test tests/cpu_test.cpp src/cpu.cpp src/memory.cpp src/emulator.cpp)
+add_executable(cpu_test tests/cpu_test.cpp src/cpu.cpp src/memory.cpp src/emulator.cpp
+    src/gpu.cpp src/hardware.cpp)
 target_include_directories(cpu_test PRIVATE src)
 add_test(NAME cpu_test COMMAND cpu_test)
+add_executable(gpu_test tests/gpu_test.cpp src/gpu.cpp src/hardware.cpp src/memory.cpp)
+target_include_directories(gpu_test PRIVATE src)
+add_test(NAME gpu_test COMMAND gpu_test)
 
 if(WIN32)
     target_link_libraries(EmuPS1game PRIVATE comdlg32)

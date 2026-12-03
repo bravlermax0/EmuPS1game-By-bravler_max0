@@ -5,6 +5,8 @@
 
 namespace emups1 {
 
+class Hardware;
+
 class Memory {
 public:
     static constexpr uint32_t kRamSize = 2u * 1024 * 1024;
@@ -16,7 +18,8 @@ public:
     uint8_t ram[kRamSize] = {};
     uint8_t bios[kBiosSize] = {};
     uint8_t scratchpad[kScratchpadSize] = {};
-    uint8_t io[kIoSize] = {};
+
+    Hardware* hardware = nullptr;
 
     bool load_bios_file(const std::string& path);
 
@@ -30,8 +33,6 @@ public:
 
 private:
     static uint32_t phys(uint32_t addr) { return addr & 0x1FFFFFFFu; }
-    uint32_t io_read(uint32_t off) const;
-    void io_write(uint32_t off, uint32_t value);
 };
 
 }  // namespace emups1

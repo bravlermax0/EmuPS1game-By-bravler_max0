@@ -1,5 +1,7 @@
 #include "memory.hpp"
 
+#include "hardware.hpp"
+
 #include <cstdio>
 #include <cstring>
 
@@ -29,23 +31,6 @@ uint8_t* Memory::resolve(uint32_t p) {
     return nullptr;
 }
 
-uint32_t Memory::io_read(uint32_t off) const {
-    if (off == 0x814u) {
-        return 0x1C000000u;
-    }
-    uint32_t value = 0;
-    if (off + 4 <= kIoSize) {
-        std::memcpy(&value, &io[off], sizeof(value));
-    }
-    return value;
-}
-
-void Memory::io_write(uint32_t off, uint32_t value) {
-    if (off + 4 <= kIoSize) {
-        std::memcpy(&io[off], &value, sizeof(value));
-    }
-}
-
 uint32_t Memory::read32(uint32_t addr) {
     const uint32_t p = phys(addr) & ~3u;
     if (p < kRamSize) {
@@ -54,7 +39,7 @@ uint32_t Memory::read32(uint32_t addr) {
         return value;
     }
     if (p >= kIoBase && p < kIoBase + kIoSize) {
-        return io_read(p - kIoBase);
+        return hardware != nullptr ? hardware->io_read32(p) : 0;
     }
     const uint8_t* ptr = resolve(p);
     if (ptr != nullptr) {
@@ -68,7 +53,7 @@ uint32_t Memory::read32(uint32_t addr) {
 uint16_t Memory::read16(uint32_t addr) {
     const uint32_t p = phys(addr) & ~1u;
     if (p >= kIoBase && p < kIoBase + kIoSize) {
-        return static_cast<uint16_t>(io_read(p - kIoBase));
+        return static_cast<uint16_t>(hardware != nullptr ? hardware->io_read16(p) : 0);
     }
     const uint8_t* ptr = resolve(p);
     if (ptr == nullptr) {
@@ -82,7 +67,7 @@ uint16_t Memory::read16(uint32_t addr) {
 uint8_t Memory::read8(uint32_t addr) {
     const uint32_t p = phys(addr);
     if (p >= kIoBase && p < kIoBase + kIoSize) {
-        return static_cast<uint8_t>(io_read(p - kIoBase));
+        return hardware != nullptr ? hardware->io_read8(p) : 0;
     }
     const uint8_t* ptr = resolve(p);
     if (ptr == nullptr) {
@@ -98,7 +83,9 @@ void Memory::write32(uint32_t addr, uint32_t value) {
         return;
     }
     if (p >= kIoBase && p < kIoBase + kIoSize) {
-        io_write(p - kIoBase, value);
+        if (hardware != nullptr) {
+            hardware->io_write32(p, value);
+        }
         return;
     }
     uint8_t* ptr = resolve(p);
@@ -110,7 +97,9 @@ void Memory::write32(uint32_t addr, uint32_t value) {
 void Memory::write16(uint32_t addr, uint16_t value) {
     const uint32_t p = phys(addr) & ~1u;
     if (p >= kIoBase && p < kIoBase + kIoSize) {
-        io_write(p - kIoBase, value);
+        if (hardware != nullptr) {
+            hardware->io_write16(p, value);
+        }
         return;
     }
     uint8_t* ptr = resolve(p);
@@ -122,7 +111,9 @@ void Memory::write16(uint32_t addr, uint16_t value) {
 void Memory::write8(uint32_t addr, uint8_t value) {
     const uint32_t p = phys(addr);
     if (p >= kIoBase && p < kIoBase + kIoSize) {
-        io_write(p - kIoBase, value);
+        if (hardware != nullptr) {
+            hardware->io_write8(p, value);
+        }
         return;
     }
     uint8_t* ptr = resolve(p);

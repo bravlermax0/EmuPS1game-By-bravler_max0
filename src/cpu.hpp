@@ -27,6 +27,10 @@ public:
     uint64_t instr_count = 0;
     bool halted = false;
 
+    // Interrupt controller inputs: pointers into Hardware state (null = no IRQs).
+    const uint32_t* i_stat_ptr = nullptr;
+    const uint32_t* i_mask_ptr = nullptr;
+
     static constexpr uint32_t kResetPC = 0xBFC00000u;
 
     static constexpr int kSR = 12;

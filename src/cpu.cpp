@@ -84,6 +84,13 @@ void CPU::run(uint64_t count) {
 }
 
 void CPU::step() {
+    const uint32_t stat = i_stat_ptr != nullptr ? *i_stat_ptr : 0u;
+    const uint32_t mask = i_mask_ptr != nullptr ? *i_mask_ptr : 0u;
+    if ((cop0[kSR] & 1u) != 0 && (stat & mask) != 0) {
+        cop0[kCAUSE] |= 1u << 10;
+        exception(0x00);
+        return;
+    }
     const uint32_t instr = mem.read32(pc);
     current_pc = pc;
     pc = next_pc;

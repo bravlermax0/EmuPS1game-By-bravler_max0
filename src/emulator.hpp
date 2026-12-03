@@ -3,14 +3,20 @@
 #include <string>
 
 #include "cpu.hpp"
+#include "gpu.hpp"
+#include "hardware.hpp"
 #include "memory.hpp"
 
 namespace emups1 {
 
 class Emulator {
 public:
+    Emulator();
+
     Memory mem;
     CPU cpu{mem};
+    GPU gpu;
+    Hardware hw;
     bool running = false;
     std::string bios_path_used;
 
@@ -18,6 +24,7 @@ public:
     bool bios_loaded() const { return bios_loaded_; }
     void reset();
     void run(uint64_t instructions);
+    void frame();
 
 private:
     bool bios_loaded_ = false;
