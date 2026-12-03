@@ -1,26 +1,48 @@
 cmake_minimum_required(VERSION 3.16)
-project(EmuPS1game VERSION 0.1.0 LANGUAGES CXX)
+project(EmuPS1game VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(SDL2 REQUIRED)
 
-add_executable(EmuPS1game
-    src/main.cpp
+add_library(imgui STATIC
+    third_party/imgui/imgui.cpp
+    third_party/imgui/imgui_draw.cpp
+    third_party/imgui/imgui_tables.cpp
+    third_party/imgui/imgui_widgets.cpp
+    third_party/imgui/backends/imgui_impl_sdl2.cpp
+    third_party/imgui/backends/imgui_impl_sdlrenderer2.cpp
 )
-
-target_include_directories(EmuPS1game PRIVATE
-    src
+target_include_directories(imgui PUBLIC
+    third_party/imgui
     ${SDL2_INCLUDE_DIRS}
 )
+target_link_libraries(imgui PUBLIC ${SDL2_LIBRARIES})
 
-target_link_libraries(EmuPS1game PRIVATE ${SDL2_LIBRARIES})
+add_executable(EmuPS1game
+    src/main.cpp
+    src/app.cpp
+    src/settings.cpp
+    src/i18n.cpp
+    src/loader.cpp
+    src/icon.cpp
+)
+
+target_include_directories(EmuPS1game PRIVATE src)
+target_link_libraries(EmuPS1game PRIVATE imgui)
+
+if(WIN32)
+    target_link_libraries(EmuPS1game PRIVATE comdlg32)
+    target_sources(EmuPS1game PRIVATE src/app.rc)
+endif()
 
 if(MSVC)
-    target_compile_options(EmuPS1game PRIVATE /W4)
+    target_compile_options(EmuPS1game PRIVATE /W4 /utf-8)
+    target_compile_options(imgui PRIVATE /W0)
 else()
     target_compile_options(EmuPS1game PRIVATE -Wall -Wextra)
+    target_compile_options(imgui PRIVATE -w)
 endif()
 
 install(TARGETS EmuPS1game RUNTIME DESTINATION bin)
