@@ -16,3 +16,11 @@ cmake-build-*/
 *.exe
 
 vcpkg_installed/
+
+# Never commit BIOS dumps or game images (Sony copyright)
+bios/
+*.bin
+*.cue
+*.iso
+*.chd
+emups1.log
